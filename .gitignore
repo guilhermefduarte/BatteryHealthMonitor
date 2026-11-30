@@ -3,13 +3,16 @@
 __pycache__/
 *.pyc
 
-# PyInstaller
+# PyInstaller (o .spec é versionado de propósito)
 build/
 dist/
-*.spec
 
-# Battery reports
+# Instalador gerado pelo Inno Setup
+installer/
+
+# Relatórios de bateria gerados pelo Windows
 battery-report.html
+battery-report.xml
 battery_report.html
 
 # Windows
