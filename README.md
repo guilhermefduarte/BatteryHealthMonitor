@@ -58,8 +58,16 @@ pyinstaller BatteryHealthMonitor.spec --noconfirm --clean
 
 ### Lançar uma nova versão
 
-Muda só `VERSAO` em `app_info.py` e volta a correr o `build.bat`. O .exe e o
-instalador ficam com o novo número automaticamente.
+1. Muda só `VERSAO` em `app_info.py` (ex.: `1.0.1`) e faz commit.
+2. Cria e envia a tag correspondente:
+
+   ```bash
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+
+O GitHub Actions corre os testes, gera o .exe e o instalador em Windows e publica-os
+automaticamente em **Releases**. Para gerar localmente, basta o `build.bat`.
 
 ## Testes
 
@@ -78,3 +86,4 @@ python -m unittest discover -s tests -v
 - `BatteryHealthMonitor.spec` — configuração do PyInstaller
 - `installer.iss` — instalador (Inno Setup)
 - `build.bat` — gera tudo de uma vez
+- `.github/workflows/` — testes automáticos e publicação de Releases

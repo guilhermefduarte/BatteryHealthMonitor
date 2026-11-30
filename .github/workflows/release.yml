@@ -1,0 +1,71 @@
+name: Release
+
+# Cria uma Release com o instalador sempre que é enviada uma tag "v*" (ex.: v1.0.1).
+# A versão da tag tem de coincidir com VERSAO em app_info.py.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependências
+        run: pip install -r requirements-dev.txt
+
+      - name: Testes
+        run: python -m unittest discover -s tests -v
+
+      - name: Versão
+        id: versao
+        shell: bash
+        run: |
+          VERSAO=$(python -c "import app_info; print(app_info.VERSAO)")
+          echo "versao=$VERSAO" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$VERSAO" ]]; then
+            echo "A tag $GITHUB_REF_NAME não coincide com app_info.VERSAO ($VERSAO)" >&2
+            exit 1
+          fi
+
+      - name: Executável (PyInstaller)
+        run: python -m PyInstaller BatteryHealthMonitor.spec --noconfirm --clean
+
+      - name: Instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          & $iscc.FullName /Q "/DAppVersion=${{ steps.versao.outputs.versao }}" installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publicar Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.versao.outputs.versao }}
+          name: Battery Health Monitor ${{ steps.versao.outputs.versao }}
+          make_latest: true
+          files: installer/BatteryHealthMonitor-Setup-${{ steps.versao.outputs.versao }}.exe
+          body: |
+            ## Instalar
+            1. Descarrega **BatteryHealthMonitor-Setup-${{ steps.versao.outputs.versao }}.exe** (em *Assets*, abaixo).
+            2. Executa o instalador. Não precisa de permissões de administrador.
+
+            Requer Windows 10 ou 11 (64 bits).
+
+            > O instalador não tem assinatura digital, por isso o Windows SmartScreen pode mostrar um aviso. Carrega em **Mais informações → Executar mesmo assim**.
+
+            ## O que faz
+            - Saúde da bateria (capacidade atual ÷ capacidade de projeto), desgaste e ciclos de carga
+            - Carga atual, ligação à corrente e autonomia, atualizadas a cada 15 s
+            - Lê o relatório do `powercfg` (independente do idioma do Windows), com alternativa via WMI
+            - Modo Demo em PCs sem bateria
